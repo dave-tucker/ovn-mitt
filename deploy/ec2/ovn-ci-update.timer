@@ -1,0 +1,9 @@
+[Unit]
+Description=Check GHCR for new OVN Mitt master releases
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target

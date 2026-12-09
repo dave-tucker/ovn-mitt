@@ -1,7 +1,7 @@
 # UX-01 — Synthetic scenario corpus
 
-**Status:** Complete for the initial scope: offline corpus and live downstream smoke verified  
-**Parent:** [Lean UX foundation](../lean-ux-canvas.md)  
+**Status:** Complete for the initial scope: offline corpus and live downstream smoke verified
+**Parent:** [Lean UX foundation](../lean-ux-canvas.md)
 **Initial upstream workflow SHA:** `63b3cd3afe4c0c1d1d28cb7e33a9b5bd220f64ef`
 
 ## Purpose
