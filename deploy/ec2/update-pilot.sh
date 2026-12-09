@@ -2,7 +2,7 @@
 # Run only on the trusted pilot VM. Pull and check the new image before replacing the active pod.
 set -eu
 
-release=ghcr.io/dave-tucker/ovn-mitt:master
+release=ghcr.io/dave-tucker/ovn-mitt:main
 live=localhost/ovn-test-dashboard:pilot
 manifest=/etc/ovn-ci-pilot/pod.yaml
 state=/var/lib/ovn-ci-release

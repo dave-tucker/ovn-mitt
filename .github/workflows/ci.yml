@@ -2,9 +2,9 @@ name: CI and release
 
 on:
   pull_request:
-    branches: [master]
+    branches: [main]
   push:
-    branches: [master]
+    branches: [main]
 
 permissions:
   contents: read
@@ -55,12 +55,12 @@ jobs:
 
   publish:
     name: Publish ARM64 image to GHCR
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: checks
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     concurrency:
-      group: ovn-mitt-publish-master
+      group: ovn-mitt-publish-main
       cancel-in-progress: false
     permissions:
       contents: read
@@ -87,14 +87,14 @@ jobs:
           push: true
           tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-      - name: Promote only if this commit is still the head of master
+      - name: Promote only if this commit is still the head of main
         env:
           DIGEST: ${{ steps.image.outputs.digest }}
         run: |
-          head=$(git ls-remote origin refs/heads/master | cut -f1)
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
           if [[ "$head" != "$GITHUB_SHA" ]]; then
-            echo 'A newer master commit exists, leaving the deployment tag unchanged.'
+            echo 'A newer main commit exists, leaving the deployment tag unchanged.'
             exit 0
           fi
-          docker buildx imagetools create --tag "$IMAGE:master" "$IMAGE@$DIGEST"
+          docker buildx imagetools create --tag "$IMAGE:main" "$IMAGE@$DIGEST"
           echo "Published $IMAGE@$DIGEST for the EC2 rollout timer." >> "$GITHUB_STEP_SUMMARY"

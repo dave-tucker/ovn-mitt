@@ -28,7 +28,7 @@ The [Caddyfile](Caddyfile) configures TLS for the selected hostname. After the D
 
 ## Continuous deployment after merge
 
-[CI](../../.github/workflows/ci.yml) runs on PRs and `master`. Only a passing build on `master` publishes an ARM64 commit image to `ghcr.io/dave-tucker/ovn-mitt`, then promotes the current head to `:master`. PRs get no write token, deployment key, or access to the VM. Configure the repository ruleset to require **Lint, test, and build (ARM64)** on PRs before relying on the promotion gate.
+[CI](../../.github/workflows/ci.yml) runs on PRs and `main`. Only a passing build on `main` publishes an ARM64 commit image to `ghcr.io/dave-tucker/ovn-mitt`, then promotes the current head to `:main`. PRs get no write token, deployment key, or access to the VM. Configure the repository ruleset to require **Lint, test, and build (ARM64)** on PRs before relying on the promotion gate.
 
 One-time operator setup (after the first successful publish and after the pilot pod is configured and healthy):
 
