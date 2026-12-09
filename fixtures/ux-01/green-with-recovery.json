@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "green-with-recovery",
+  "description": "A green workflow preserves positive evidence of one same-job Ginkgo retry without inferring first-try success for a second spec.",
+  "epoch": "2026-01-05T12:00:00Z",
+  "catalog": {
+    "suite": "CI confidence fixture suite",
+    "tests": {
+      "pod-connectivity": "establishes connectivity between two pods",
+      "service-reachability": "reaches an ordinary ClusterIP service"
+    }
+  },
+  "baseline": {
+    "pr": "contributor-pr",
+    "revision": "contributor-head",
+    "run": "ci",
+    "attempt": 1,
+    "lane": "e2e (fixture-control-plane)",
+    "invocation": "control-plane",
+    "testSeconds": 0.5,
+    "jobConclusion": "success",
+    "workflowConclusion": "success",
+    "jobCompletesAtSeconds": 60,
+    "artifactAvailableAtSeconds": 65,
+    "workflowCompletesAtSeconds": 70
+  },
+  "deviations": [
+    {
+      "test": "pod-connectivity",
+      "attemptOutcomes": ["failed", "passed"]
+    }
+  ],
+  "checkpoints": [
+    {
+      "atSeconds": 70,
+      "expect": {
+        "workflowConclusion": "success",
+        "jobConclusion": "success",
+        "tests": {
+          "pod-connectivity": {"final": "passed", "retryMarkers": [1]},
+          "service-reachability": {"final": "passed", "retryMarkers": []}
+        }
+      },
+      "mustNotInfer": [
+        "service-reachability is proven to have passed on the first try from its report alone",
+        "pod-connectivity failed the job",
+        "one recovery establishes recurrence or a cause"
+      ]
+    }
+  ]
+}

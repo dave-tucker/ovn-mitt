@@ -1,0 +1,46 @@
+# Opt-in Podman configuration for a read-only development GitHub App.
+resources:
+  - ../dev
+patches:
+  - target: {kind: PersistentVolumeClaim, name: dashboard-pgdata}
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: dashboard-fork-pgdata
+  - target:
+      kind: Pod
+      name: test-dashboard
+    patch: |-
+      - op: add
+        path: /spec/containers/0/env/-
+        value: {name: GITHUB_TARGET_REPOSITORY, value: dave-tucker/ovn-kubernetes}
+      - op: add
+        path: /spec/containers/0/env/-
+        value:
+          name: GITHUB_WEBHOOK_SECRET
+          valueFrom: {secretKeyRef: {name: dashboard-webhook, key: webhook-secret}}
+      - op: replace
+        path: /spec/volumes/0/persistentVolumeClaim/claimName
+        value: dashboard-fork-pgdata
+      - op: add
+        path: /spec/volumes/-
+        value:
+          name: app-key
+          secret:
+            secretName: dashboard-app-key
+            items: [{key: private-key, path: private.pem}]
+      - op: add
+        path: /spec/containers/-
+        value:
+          name: worker
+          image: localhost/ovn-test-dashboard:dev
+          args: [worker]
+          env:
+            - {name: GITHUB_TARGET_REPOSITORY, value: dave-tucker/ovn-kubernetes}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: dashboard-dev, key: database-url}}
+            - name: GITHUB_APP_ID
+              valueFrom: {configMapKeyRef: {name: dashboard-app-config, key: GITHUB_APP_ID}}
+            - {name: GITHUB_PRIVATE_KEY_FILE, value: /run/app/private.pem}
+            - {name: POST_PR_COMMENTS, value: "false"}
+          volumeMounts: [{name: app-key, mountPath: /run/app, readOnly: true}]

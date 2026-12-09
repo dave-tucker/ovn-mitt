@@ -1,0 +1,17 @@
+# Local fork installation. Render from this directory so Kustomize can read
+# ignored local inputs without disabling its file loading restrictions.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deploy/overlays/dev-app
+configMapGenerator:
+  - name: dashboard-app-config
+    envs:
+      - local/app.env
+secretGenerator:
+  - name: dashboard-webhook
+    files:
+      - webhook-secret=local/webhook-secret
+  - name: dashboard-app-key
+    files:
+      - private-key=local/app.pem

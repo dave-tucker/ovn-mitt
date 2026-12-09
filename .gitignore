@@ -1,0 +1,12 @@
+/local/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+webhook-secret
+.kube/
