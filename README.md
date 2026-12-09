@@ -4,6 +4,8 @@
 
 **MITT** stands for **Matrix Insights & Test Trends**. OVN-mitt is the OVN-Kubernetes CI test dashboard.
 
+See the [contributing guide](CONTRIBUTING.md), [governance](GOVERNANCE.md), and [Code of Conduct](CODE_OF_CONDUCT.md).
+
 First local slice: replay a **synthetic** upstream `workflow_job` completion and a normalized report, persist the result in PostgreSQL, and visit a server-rendered run page. The fixture format is provisional, not an assertion about which fields current CI artifacts expose. Absent attempt evidence stays unknown, even on a final pass.
 
 Product and UX decisions are recorded in the [Lean UX foundation](docs/lean-ux-canvas.md). Its ordered UX work plan starts with the deterministic synthetic scenario corpus. The [technical design draft](docs/test-health-dashboard-design.md) describes the evidence model and deployment direction.

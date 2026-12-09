@@ -1,5 +1,5 @@
 [Unit]
-Description=Check GHCR for new OVN Mitt master releases
+Description=Check GHCR for new OVN Mitt main releases
 
 [Timer]
 OnBootSec=45s
