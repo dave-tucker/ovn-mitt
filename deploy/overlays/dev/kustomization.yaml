@@ -1,0 +1,13 @@
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Pod
+      name: test-dashboard
+    patch: |-
+      - op: add
+        path: /spec/containers/0/ports/0/hostPort
+        value: 8080
+      - op: add
+        path: /spec/containers/0/ports/0/hostIP
+        value: 127.0.0.1

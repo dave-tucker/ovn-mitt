@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ovn-ci-pilot-pgdata
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ovn-ci-pilot
+spec:
+  restartPolicy: Always
+  containers:
+    - name: web
+      image: localhost/ovn-test-dashboard:pilot
+      args: [serve]
+      ports:
+        - {containerPort: 8080, hostPort: 8080, hostIP: 127.0.0.1}
+      env:
+        - {name: GITHUB_TARGET_REPOSITORY, value: ovn-kubernetes/ovn-kubernetes}
+        - name: DATABASE_URL
+          valueFrom: {secretKeyRef: {name: ovn-ci-pilot-db, key: database-url}}
+        - name: GITHUB_WEBHOOK_SECRET
+          valueFrom: {secretKeyRef: {name: ovn-ci-pilot-webhook, key: webhook-secret}}
+    - name: worker
+      image: localhost/ovn-test-dashboard:pilot
+      args: [worker]
+      env:
+        - {name: GITHUB_TARGET_REPOSITORY, value: ovn-kubernetes/ovn-kubernetes}
+        - {name: POST_PR_COMMENTS, value: 'false'}
+        - {name: GITHUB_PRIVATE_KEY_FILE, value: /run/github/private.pem}
+        - name: GITHUB_APP_ID
+          valueFrom: {secretKeyRef: {name: ovn-ci-pilot-app, key: app-id}}
+        - name: DATABASE_URL
+          valueFrom: {secretKeyRef: {name: ovn-ci-pilot-db, key: database-url}}
+      volumeMounts:
+        - {name: github-app, mountPath: /run/github, readOnly: true}
+    - name: postgres
+      image: docker.io/library/postgres:16
+      env:
+        - name: POSTGRES_PASSWORD
+          valueFrom: {secretKeyRef: {name: ovn-ci-pilot-db, key: password}}
+      volumeMounts:
+        - {name: data, mountPath: /var/lib/postgresql/data}
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: ovn-ci-pilot-pgdata}
+    - name: github-app
+      secret:
+        secretName: ovn-ci-pilot-app
+        items: [{key: private-key, path: private.pem}]

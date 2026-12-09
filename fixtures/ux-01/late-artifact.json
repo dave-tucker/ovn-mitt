@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "late-artifact",
+  "epoch": "2026-01-05T13:00:00Z",
+  "catalog": {
+    "suite": "CI confidence fixture suite",
+    "tests": {
+      "pod-connectivity": "establishes connectivity between two pods"
+    }
+  },
+  "baseline": {
+    "pr": "contributor-pr",
+    "revision": "contributor-head",
+    "run": "ci",
+    "attempt": 1,
+    "testSeconds": 0.5,
+    "workflowConclusion": "cancelled",
+    "workflowCompletesAtSeconds": 90,
+    "jobs": [
+      {
+        "lane": "e2e (fixture-control-plane)",
+        "conclusion": "success",
+        "completesAtSeconds": 50,
+        "report": {
+          "invocation": "control-plane",
+          "availableAtSeconds": 80
+        }
+      },
+      {
+        "lane": "e2e (fixture-shard-network)",
+        "conclusion": "cancelled",
+        "completesAtSeconds": 55
+      }
+    ]
+  },
+  "checkpoints": [
+    {
+      "atSeconds": 60,
+      "expect": {
+        "artifacts": 0,
+        "jobs": {
+          "e2e (fixture-control-plane)": "success",
+          "e2e (fixture-shard-network)": "cancelled"
+        }
+      },
+      "mustNotInfer": ["a successful job is evidence of a named test pass"]
+    },
+    {
+      "atSeconds": 90,
+      "expect": {
+        "artifacts": 1,
+        "jobs": {
+          "e2e (fixture-control-plane)": "success",
+          "e2e (fixture-shard-network)": "cancelled"
+        },
+        "invocation": "control-plane",
+        "tests": {
+          "pod-connectivity": {"final": "passed", "retryMarkers": []}
+        }
+      },
+      "mustNotInfer": ["the cancelled job produced a named test outcome or was an infrastructure incident"]
+    }
+  ]
+}

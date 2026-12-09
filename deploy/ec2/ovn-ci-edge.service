@@ -1,0 +1,15 @@
+[Unit]
+Description=OVN CI pilot HTTPS edge
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/ovn-ci-pilot/edge.env
+Restart=on-failure
+RestartSec=5s
+ExecStart=/usr/bin/podman run --rm --replace --name ovn-ci-edge --pull=never --network=host --env PILOT_HOSTNAME --read-only --cap-drop=all --cap-add=NET_BIND_SERVICE --security-opt=no-new-privileges -v /opt/ovn-ci-pilot/Caddyfile:/etc/caddy/Caddyfile:ro -v ovn-ci-caddy-data:/data -v ovn-ci-caddy-config:/config localhost/ovn-ci-caddy:pilot
+ExecStop=/usr/bin/podman stop --time 10 ovn-ci-edge
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+{$PILOT_HOSTNAME} {
+	@github {
+		method POST
+		path /webhooks/github
+	}
+	handle @github {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		respond "Pilot dashboard is not open for public access." 404
+	}
+}

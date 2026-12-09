@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-dashboard
+spec:
+  containers:
+    - name: web
+      image: localhost/ovn-test-dashboard:dev
+      args: ["serve"]
+      env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: dashboard-dev
+              key: database-url
+      ports:
+        - containerPort: 8080
+    - name: postgres
+      image: docker.io/library/postgres:16
+      env:
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: dashboard-dev
+              key: password
+      volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: dashboard-pgdata

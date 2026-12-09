@@ -1,0 +1,1 @@
+{"version":1,"lane":"example-dualstack","tests":[{"suite":"example","name":"connects across nodes","final":"pass","attempts":["fail","fail","pass"]},{"suite":"example","name":"resolves service DNS","final":"pass"}]}

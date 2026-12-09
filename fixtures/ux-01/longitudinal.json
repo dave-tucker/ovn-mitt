@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "longitudinal",
+  "epoch": "2026-01-05T00:00:00Z",
+  "matrix": "upstream-matrix.json",
+  "catalog": "observed-catalog.json",
+  "laneIndices": [0, 1, 4],
+  "runs": [
+    {"run": "pr-a", "pr": "a", "revision": "a-head", "attempt": 1, "atSeconds": 3600,
+     "deviations": [{"lane": 0, "invocation": "shard-conformance", "spec": 0, "attemptOutcomes": ["failed", "passed"]}]},
+    {"run": "pr-b", "pr": "b", "revision": "b-head", "attempt": 1, "atSeconds": 90000},
+    {"run": "branch-w1", "event": "push", "revision": "base-w1", "attempt": 1, "atSeconds": 176400,
+     "deviations": [{"lane": 0, "invocation": "shard-conformance", "spec": 0, "attemptOutcomes": ["failed", "passed"]}]},
+    {"run": "pr-c", "pr": "c", "revision": "c-head", "attempt": 1, "atSeconds": 608400,
+     "deviations": [{"lane": 1, "conclusion": "failure", "omitReport": true, "symptom": "synthetic cluster provisioning timeout"},
+                    {"lane": 4, "conclusion": "failure", "omitReport": true, "symptom": "synthetic cluster provisioning timeout"}]},
+    {"run": "pr-d", "pr": "d", "revision": "d-head", "attempt": 1, "atSeconds": 694800,
+     "deviations": [{"lane": 0, "invocation": "shard-conformance", "spec": 0, "attemptOutcomes": ["failed", "passed"]}]},
+    {"run": "branch-w2", "event": "push", "revision": "base-w2", "attempt": 1, "atSeconds": 781200},
+    {"run": "pr-e", "pr": "e", "revision": "e-head", "attempt": 1, "atSeconds": 1213200},
+    {"run": "pr-f", "pr": "f", "revision": "f-head", "attempt": 1, "atSeconds": 1299600},
+    {"run": "branch-w3", "event": "push", "revision": "base-w3", "attempt": 1, "atSeconds": 1386000}
+  ],
+  "expect": {
+    "prRuns": 6,
+    "targetBranchRuns": 3,
+    "recoveries": 3,
+    "fixAtSeconds": 1209600,
+    "probe": {"lane": 0, "invocation": "shard-conformance", "name": "[sig-apps] Deployment Deployment should have a working scale subresource [Conformance]"},
+    "postFixExposures": 3,
+    "postFixRecoveries": 0,
+    "jobsWithProvisioningSymptom": 2
+  }
+}

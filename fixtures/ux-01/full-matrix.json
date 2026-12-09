@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "full-matrix",
+  "epoch": "2026-01-05T15:00:00Z",
+  "matrix": "upstream-matrix.json",
+  "catalog": "observed-catalog.json",
+  "runs": [
+    {
+      "run": "full-ci",
+      "pr": "contributor",
+      "revision": "contributor-head",
+      "attempt": 1,
+      "atSeconds": 5400,
+      "deviations": [
+        {"lane": 0, "testSeconds": 10},
+        {"lane": 1, "invocation": "shard-network", "spec": 0, "attemptOutcomes": ["failed", "passed"]},
+        {"lane": 4, "omitReport": true}
+      ]
+    }
+  ],
+  "expect": {"jobs": 39, "artifacts": 36, "recoveries": 1, "longerThanHour": 1, "missingArtifactIndices": [4, 36, 37]}
+}

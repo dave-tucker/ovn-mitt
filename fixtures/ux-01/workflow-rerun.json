@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "workflow-rerun",
+  "epoch": "2026-01-05T14:00:00Z",
+  "catalog": {
+    "suite": "CI confidence fixture suite",
+    "tests": {
+      "pod-connectivity": "establishes connectivity between two pods"
+    }
+  },
+  "baseline": {
+    "lane": "e2e (fixture-control-plane)",
+    "invocation": "control-plane",
+    "testSeconds": 0.5
+  },
+  "runs": [
+    {"pr": "contributor", "revision": "contributor-head", "run": "ci", "attempt": 1, "atSeconds": 60, "final": "failed"},
+    {"pr": "contributor", "revision": "contributor-head", "run": "ci", "attempt": 2, "atSeconds": 120, "final": "passed"},
+    {"pr": "independent", "revision": "independent-head", "run": "other-ci", "attempt": 1, "atSeconds": 180, "final": "passed"}
+  ],
+  "checkpoints": [
+    {"atSeconds": 60, "expect": {"jobConclusion": "failure", "test": {"final": "failed", "retryMarkers": []}}},
+    {"atSeconds": 120, "expect": {"jobConclusion": "success", "test": {"final": "passed", "retryMarkers": []}}},
+    {"atSeconds": 180, "expect": {"jobConclusion": "success", "test": {"final": "passed", "retryMarkers": []}}}
+  ],
+  "mustNotInfer": ["a workflow rerun was a Ginkgo retry", "an independent PR tested the contributor revision", "a failed attempt was erased by a later pass"]
+}

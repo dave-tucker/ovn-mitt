@@ -1,0 +1,161 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Single ARM64 EC2 Podman host for the read-only OVN CI evidence pilot.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+Parameters:
+  AdminPublicKey:
+    Type: String
+    AllowedPattern: '^ssh-ed25519 [A-Za-z0-9+/=]+( [^\r\n]+)?$'
+    Description: Dedicated operator SSH public key, not a private key.
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Description: Explicitly pinned Ubuntu Server 24.04 LTS ARM64 image ID.
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Metadata:
+      com.aws.cloudformation.Context: {why: Isolate the pilot, must: Do not share the VPC with other services}
+    Properties:
+      CidrBlock: 10.84.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+    Metadata:
+      com.aws.cloudformation.Context: {why: Direct public HTTPS without a NAT gateway or load balancer}
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Metadata:
+      com.aws.cloudformation.Context: {why: Connect only the dedicated VPC}
+    Properties:
+      InternetGatewayId: !Ref Gateway
+      VpcId: !Ref Vpc
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Metadata:
+      com.aws.cloudformation.Context: {why: Host one pilot VM}
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.84.0.0/26
+      MapPublicIpOnLaunch: false
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Metadata:
+      com.aws.cloudformation.Context: {why: Route internet traffic for the single explicit public subnet}
+    Properties:
+      VpcId: !Ref Vpc
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Metadata:
+      com.aws.cloudformation.Context: {why: Allow public TLS and outbound GitHub and package registry access}
+    Properties:
+      RouteTableId: !Ref Routes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Gateway
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Metadata:
+      com.aws.cloudformation.Context: {why: Apply the explicit public route only to the pilot subnet}
+    Properties:
+      RouteTableId: !Ref Routes
+      SubnetId: !Ref Subnet
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context: {why: Allow operator SSH and public TLS, must: Never expose PostgreSQL or the Podman application port}
+    Properties:
+      GroupDescription: Pilot HTTPS and EC2 Instance Connect SSH
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: ACME and HTTPS redirect}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: TLS endpoint}
+  ConnectFirewall:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context: {why: Limit management tunnel egress to SSH on the pilot VM}
+    Properties:
+      GroupDescription: Pilot EC2 Instance Connect endpoint egress
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, DestinationSecurityGroupId: !Ref Firewall}
+  ConnectIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context: {why: Remove dependence on changing operator public IP addresses}
+    Properties:
+      GroupId: !Ref Firewall
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      SourceSecurityGroupId: !Ref ConnectFirewall
+  ConnectEndpoint:
+    Type: AWS::EC2::InstanceConnectEndpoint
+    Metadata:
+      com.aws.cloudformation.Context: {why: IAM-authorized operator SSH without public port 22}
+    Properties:
+      PreserveClientIp: false
+      SecurityGroupIds: [!Ref ConnectFirewall]
+      SubnetId: !Ref Subnet
+  HostKey:
+    Type: AWS::EC2::KeyPair
+    Metadata:
+      com.aws.cloudformation.Context: {why: Use a dedicated operator key without importing any private material}
+    Properties:
+      KeyName: !Sub '${AWS::StackName}-ssh'
+      PublicKeyMaterial: !Ref AdminPublicKey
+      KeyType: ed25519
+  Host:
+    Type: AWS::EC2::Instance
+    DependsOn: SubnetRoutes
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Low-cost single Podman host for the pilot
+        must: Require IMDSv2 and standard CPU credits; protect the root volume across termination but also back up PostgreSQL off-host
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: t4g.small
+      KeyName: !Ref HostKey
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref Firewall]
+      CreditSpecification: {CPUCredits: standard}
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+        InstanceMetadataTags: disabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {Encrypted: true, VolumeType: gp3, VolumeSize: 25, DeleteOnTermination: false}
+      Tags:
+        - {Key: Name, Value: !Ref 'AWS::StackName'}
+      UserData: !Base64 |
+        #!/bin/bash
+        set -euo pipefail
+        export DEBIAN_FRONTEND=noninteractive
+        for attempt in {1..12}; do
+          if apt-get update && apt-get install -y podman; then exit 0; fi
+          sleep 10
+        done
+        exit 1
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Metadata:
+      com.aws.cloudformation.Context: {why: Give external DNS a stable address across VM stop and start}
+    Properties:
+      Domain: vpc
+  AddressAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Metadata:
+      com.aws.cloudformation.Context: {why: Use only the reserved public IPv4 address}
+    Properties:
+      AllocationId: !GetAtt Address.AllocationId
+      InstanceId: !Ref Host
+Outputs:
+  InstanceId:
+    Value: !Ref Host
+  PublicIPv4:
+    Value: !Ref Address
+  ConnectEndpointId:
+    Value: !GetAtt ConnectEndpoint.Id
