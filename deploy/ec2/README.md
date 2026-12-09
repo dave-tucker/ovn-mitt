@@ -26,6 +26,18 @@ Feed the secret documents plus `pilot.yaml` to `sudo podman kube play -` without
 
 The [Caddyfile](Caddyfile) configures TLS for the selected hostname. After the DNS A record points to the stack's `PublicIPv4`, set `PILOT_HOSTNAME` in `/etc/ovn-ci-pilot/edge.env` (for example, `PILOT_HOSTNAME=dashboard.example.org`), pull a reviewed Caddy image and tag it `localhost/ovn-ci-caddy:pilot`, install `ovn-ci-edge.service` in `/etc/systemd/system`, and run `sudo systemctl daemon-reload && sudo systemctl enable --now ovn-ci-edge.service`. The unit uses host networking for the loopback upstream and named volumes for TLS data. That config exposes only the signed webhook route; other requests return 404. Until a viewer access policy is agreed, inspect the dashboard over an SSH local forward. Do not expose ports 5432 or 8080 through the security group.
 
+## Continuous deployment after merge
+
+[CI](../../.github/workflows/ci.yml) runs on PRs and `master`. Only a passing build on `master` publishes an ARM64 commit image to `ghcr.io/dave-tucker/ovn-mitt`, then promotes the current head to `:master`. PRs get no write token, deployment key, or access to the VM. Configure the repository ruleset to require **Lint, test, and build (ARM64)** on PRs before relying on the promotion gate.
+
+One-time operator setup (after the first successful publish and after the pilot pod is configured and healthy):
+
+1. Verify the GHCR package is **Public** in package settings so the VM can pull without credentials. GitHub may create the first package version as private even though the repo is public. Restrict package write access to the trusted release workflow and operators.
+2. Create `/etc/ovn-ci-pilot/pod.yaml` as a root-owned `0600` manifest from `pilot.yaml`; keep Secret objects separate in Podman and retain `localhost/ovn-test-dashboard:pilot` as the active local image tag. Confirm the app has an agreed backup and reboot procedure separately.
+3. Install `update-pilot.sh` as `/opt/ovn-ci-pilot/update-pilot.sh` (root-owned, mode `0755`) and install `ovn-ci-update.service` and `ovn-ci-update.timer` in `/etc/systemd/system`. Run `sudo systemctl daemon-reload`, then `sudo systemctl start ovn-ci-update.service` and verify `sudo journalctl -u ovn-ci-update.service` before running `sudo systemctl enable --now ovn-ci-update.timer`.
+
+The VM checks the release tag every two minutes, resolves it to a local image ID before replacement, and uses `podman kube play --replace` without removing the PVC. The script checks the dashboard and worker process and attempts an image rollback if readiness fails; this is not a webhook-ingestion check or a database migration rollback. To pause releases, stop the timer. To retry a rejected image after repair, remove `/var/lib/ovn-ci-release/rejected-image` while the timer is stopped. Inspect failures in the unit journal. Never treat an Actions publish as confirmation that the VM has deployed the image.
+
 ## Before the upstream install
 
 Follow the [pilot readiness plan](../../docs/production-pilot.md): verify a real fork delivery across the hosted HTTPS endpoint, appoint an operator, configure backup and rehearse restore, and agree retention and audience. Pause by removing the public webhook route and stopping the worker; suspend the installation if applicable. Do not delete the named volume or EC2 stack to pause ingestion.
