@@ -1,0 +1,9 @@
+[Unit]
+Description=Pull and deploy the OVN Mitt image approved by CI
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/ovn-ci-pilot/pod.yaml
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ovn-ci-pilot/update-pilot.sh

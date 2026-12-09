@@ -1,7 +1,7 @@
 # CI confidence application — Lean UX foundation
 
-**Status:** Accepted working foundation  
-**Last reviewed:** 2026-11-20  
+**Status:** Accepted working foundation
+**Last reviewed:** 2026-11-20
 **Scope:** The tracked `e2e` matrix of the upstream `ovn-ci` workflow
 
 This document records the product and UX decisions behind the OVN-Kubernetes CI confidence application. It complements [the technical design draft](test-health-dashboard-design.md). The canvas is a working artifact: update assumptions and hypotheses as experiments produce evidence.
