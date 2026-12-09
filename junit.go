@@ -20,6 +20,9 @@ import (
 // Store evidence by immutable artifact ID, not by approximate job name.
 const junitSchema = `CREATE TABLE IF NOT EXISTS junit_artifacts (run bigint NOT NULL, attempt integer NOT NULL, artifact bigint NOT NULL, lane text NOT NULL, matrix_index integer, suites jsonb NOT NULL, PRIMARY KEY(run,attempt,artifact))`
 
+//go:embed tools/branding/mitt-mark.svg
+var mittMark string
+
 //go:embed tools/pr_sample.html
 var junitHTML string
 
@@ -188,6 +191,7 @@ func junitView(db *sql.DB, download bool) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, strings.Replace(junitHTML, "%%DATA%%", string(data), 1))
+		html := strings.ReplaceAll(junitHTML, "%%MARK_URL%%", "/favicon.svg")
+		io.WriteString(w, strings.Replace(html, "%%DATA%%", string(data), 1))
 	}
 }

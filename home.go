@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const layout = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OVN-mitt · OVN-Kubernetes CI health</title><style>body{font:16px/1.5 system-ui,sans-serif;color:#1b2635;background:#f7f9fb}main{max-width:70rem;margin:2rem auto;padding:0 1rem}h1{margin-bottom:.2em}h2{font-size:1.1rem}small{font-weight:400;color:#485564}article,table{background:white;border:1px solid #d5dce3}article{padding:0 1rem;margin:1rem 0}table{border-collapse:collapse;width:100%}td,th{padding:.5em;text-align:left;border-bottom:1px solid #d5dce3}a{color:#154f89}</style><main>`
+const layout = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OVN-mitt · OVN-Kubernetes CI health</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>body{font:16px/1.5 system-ui,sans-serif;color:#1b2635;background:#f7f9fb}main{max-width:70rem;margin:2rem auto;padding:0 1rem}h1{margin-bottom:.2em}h2{font-size:1.1rem}small{font-weight:400;color:#485564}article,table{background:white;border:1px solid #d5dce3}article{padding:0 1rem;margin:1rem 0}table{border-collapse:collapse;width:100%}td,th{padding:.5em;text-align:left;border-bottom:1px solid #d5dce3}a{color:#154f89} .brand{display:inline-flex;align-items:center;gap:.45rem;margin-bottom:1rem;color:inherit;font-weight:700;text-decoration:none}</style><main><a class="brand" href="/"><img src="/favicon.svg" alt="" width="32" height="32">OVN-mitt</a>`
 
 type attemptView struct {
 	Run                                     int64

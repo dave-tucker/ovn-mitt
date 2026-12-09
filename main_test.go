@@ -1,6 +1,19 @@
 package main
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestFavicon(t *testing.T) {
+	w := httptest.NewRecorder()
+	server(nil).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/favicon.svg", nil))
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "image/svg+xml" || !strings.HasPrefix(w.Body.String(), "<svg ") {
+		t.Fatal("favicon did not serve the embedded SVG")
+	}
+}
 
 func TestEvidence(t *testing.T) {
 	for _, tc := range []struct {

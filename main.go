@@ -117,6 +117,12 @@ func server(db *sql.DB) http.Handler {
 		mux.HandleFunc("POST /webhooks/github", webhook([]byte(secret), databaseInbox(db)))
 	}
 	mux.HandleFunc("GET /{$}", home(db))
+	mux.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.Write([]byte(mittMark))
+	})
 	mux.HandleFunc("GET /runs/{run}/{attempt}/junit/{$}", junitView(db, false))
 	mux.HandleFunc("GET /runs/{run}/{attempt}/junit/observations.json", junitView(db, true))
 	mux.HandleFunc("GET /runs/{run}/{attempt}", func(w http.ResponseWriter, r *http.Request) {
