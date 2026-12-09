@@ -4,6 +4,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY *.go ./
 COPY tools/pr_sample.html tools/pr_sample.html
+COPY tools/branding/mitt-mark.svg tools/branding/mitt-mark.svg
 RUN CGO_ENABLED=0 go build -o /dashboard .
 FROM docker.io/library/python:3.13-slim
 WORKDIR /app

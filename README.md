@@ -1,5 +1,7 @@
 # OVN-mitt
 
+<img src="tools/branding/ovn-mitt.png" alt="OVN-mitt logo" width="144">
+
 **MITT** stands for **Matrix Insights & Test Trends**. OVN-mitt is the OVN-Kubernetes CI test dashboard.
 
 First local slice: replay a **synthetic** upstream `workflow_job` completion and a normalized report, persist the result in PostgreSQL, and visit a server-rendered run page. The fixture format is provisional, not an assertion about which fields current CI artifacts expose. Absent attempt evidence stays unknown, even on a final pass.

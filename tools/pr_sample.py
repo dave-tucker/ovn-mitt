@@ -4,6 +4,7 @@ Uses gh on the host only. Stores normalized observations, not Actions credential
 or raw test logs. This adapter recognizes the OVN CI Ginkgo JUnit artifacts.
 """
 import argparse
+import base64
 import concurrent.futures
 import io
 import json
@@ -149,6 +150,9 @@ def publish(data, out):
     payload = json.dumps(data, separators=(',', ':'), allow_nan=False)
     (out/'observations.json').write_text(payload)
     template = Path(__file__).with_name('pr_sample.html').read_text()
+    mark = Path(__file__).with_name('branding') / 'mitt-mark.svg'
+    mark_url = 'data:image/svg+xml;base64,' + base64.b64encode(mark.read_bytes()).decode('ascii')
+    template = template.replace('%%MARK_URL%%', mark_url)
     # Script data must not be terminable by a test name containing markup.
     (out/'index.html').write_text(template.replace('%%DATA%%', payload.replace('<', '\\u003c')))
 
