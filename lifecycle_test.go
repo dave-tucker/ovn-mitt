@@ -86,6 +86,15 @@ func TestLifecycleBeforeReports(t *testing.T) {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
 		}
 	}
+	if _, err := db.Exec(`INSERT INTO junit_artifacts SELECT r,a,r*10+a,'lane',NULL,'[{"suite":"suite","invocation":"context","tests":[{"name":"retry example","final":"passed","retryMarkers":[2]}]}]'::jsonb FROM (VALUES(40,1),(40,2),(41,1)) v(r,a); INSERT INTO lane_jobs VALUES(50,1,1,'gap example','completed','failure','pull_request'),(41,1,2,'partial example','completed','failure','pull_request')`); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	server(db).ServeHTTP(w, httptest.NewRequest("GET", "/inbox", nil))
+	body := w.Body.String()
+	if w.Code != 200 || !strings.Contains(body, "Recovered in 2 distinct runs") || !strings.Contains(body, "gap example") || strings.Contains(body, "partial example") {
+		t.Fatalf("inbox: %d %s", w.Code, body)
+	}
 	findings, err := attemptFindings(context.Background(), db, 23, 1)
 	if err != nil || len(findings) != 2 || findings[0].Name != "A" || findings[0].Outcome != "Failed" || findings[1].Name != "B" || findings[1].Outcome != "Recovered" {
 		t.Fatal(findings, err)

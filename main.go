@@ -119,6 +119,7 @@ func server(db *sql.DB) http.Handler {
 	mux.HandleFunc("GET /{$}", home(db))
 	mux.HandleFunc("GET /prs/{pr}", prView(db))
 	mux.HandleFunc("GET /lanes", laneOverview(db))
+	mux.HandleFunc("GET /inbox", maintainerInbox(db))
 	mux.HandleFunc("GET /runs/{run}/{attempt}/lanes", laneExplorer(db))
 	mux.HandleFunc("GET /runs/{run}/{attempt}/history", testHistory(db))
 	mux.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, _ *http.Request) {
