@@ -69,6 +69,23 @@ func TestLifecycleBeforeReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for path, want := range map[string]int{"/runs/23/1/lanes": 200, "/runs/23/1/lanes?lane=dual-stack": 200, "/runs/23/1/lanes?lane=unobserved": 404, "/runs/23/2/lanes": 404} {
+		w := httptest.NewRecorder()
+		server(db).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != want || (want == 200 && !strings.Contains(w.Body.String(), "dual-stack")) {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+	if _, err := db.Exec(`UPDATE run_attempts SET changed=now()-interval '30 hours' WHERE run=23`); err != nil {
+		t.Fatal(err)
+	}
+	for path, text := range map[string]string{"/lanes": "0% passed (0 / 1)", "/lanes?hours=24": "No lane reports in the last 24 hours"} {
+		w := httptest.NewRecorder()
+		server(db).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), text) {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+	}
 	findings, err := attemptFindings(context.Background(), db, 23, 1)
 	if err != nil || len(findings) != 2 || findings[0].Name != "A" || findings[0].Outcome != "Failed" || findings[1].Name != "B" || findings[1].Outcome != "Recovered" {
 		t.Fatal(findings, err)
