@@ -9,7 +9,14 @@
 		}
 		reverse_proxy 127.0.0.1:8080
 	}
+	@dashboard {
+		method GET HEAD
+		path_regexp dashboard ^(/|/lanes|/inbox|/favicon\.svg|/prs/[0-9]+|/runs/[0-9]+/[0-9]+(/lanes|/history|/junit/(observations\.json)?)?)$
+	}
+	handle @dashboard {
+		reverse_proxy 127.0.0.1:8080
+	}
 	handle {
-		respond "Pilot dashboard is not open for public access." 404
+		respond "Not found." 404
 	}
 }

@@ -46,7 +46,7 @@ func TestLifecycleBeforeReports(t *testing.T) {
 	}
 	send("requested")
 	send("in_progress")
-	for _, path := range []string{"/", "/runs/23/1"} {
+	for _, path := range []string{"/", "/prs/4", "/runs/23/1"} {
 		w := httptest.NewRecorder()
 		server(db).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "Running") || !strings.Contains(w.Body.String(), "PR #4") {
@@ -64,5 +64,39 @@ func TestLifecycleBeforeReports(t *testing.T) {
 	vs, err := attempts(context.Background(), db, 23, 1)
 	if err != nil || len(vs) != 1 || vs[0].CI() != "Passed" || vs[0].Results() != "Processing" {
 		t.Fatal(vs, err)
+	}
+	_, err = db.Exec(`INSERT INTO junit_artifacts VALUES (23,1,101,'dual-stack',NULL,'[{"invocation":"upgrade","tests":[{"name":"A","final":"failed"},{"name":"B","final":"passed","retryMarkers":[2]},{"name":"C","final":"passed"}]}]')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]int{"/runs/23/1/lanes": 200, "/runs/23/1/lanes?lane=dual-stack": 200, "/runs/23/1/lanes?lane=unobserved": 404, "/runs/23/2/lanes": 404} {
+		w := httptest.NewRecorder()
+		server(db).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != want || (want == 200 && !strings.Contains(w.Body.String(), "dual-stack")) {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+	if _, err := db.Exec(`UPDATE run_attempts SET changed=now()-interval '30 hours' WHERE run=23`); err != nil {
+		t.Fatal(err)
+	}
+	for path, text := range map[string]string{"/lanes": "0% passed (0 / 1)", "/lanes?hours=24": "No lane reports in the last 24 hours"} {
+		w := httptest.NewRecorder()
+		server(db).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), text) {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+	if _, err := db.Exec(`INSERT INTO junit_artifacts SELECT r,a,r*10+a,'lane',NULL,'[{"suite":"suite","invocation":"context","tests":[{"name":"retry example","final":"passed","retryMarkers":[2]}]}]'::jsonb FROM (VALUES(40,1),(40,2),(41,1)) v(r,a); INSERT INTO lane_jobs VALUES(50,1,1,'gap example','completed','failure','pull_request'),(41,1,2,'partial example','completed','failure','pull_request')`); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	server(db).ServeHTTP(w, httptest.NewRequest("GET", "/inbox", nil))
+	body := w.Body.String()
+	if w.Code != 200 || !strings.Contains(body, "Recovered in 2 distinct runs") || !strings.Contains(body, "gap example") || strings.Contains(body, "partial example") {
+		t.Fatalf("inbox: %d %s", w.Code, body)
+	}
+	findings, err := attemptFindings(context.Background(), db, 23, 1)
+	if err != nil || len(findings) != 2 || findings[0].Name != "A" || findings[0].Outcome != "Failed" || findings[1].Name != "B" || findings[1].Outcome != "Recovered" {
+		t.Fatal(findings, err)
 	}
 }

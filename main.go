@@ -109,7 +109,7 @@ type jobView struct {
 	Report              report
 }
 
-var page = template.Must(template.New("run").Funcs(template.FuncMap{"repository": repository}).Parse(layout + `<nav><a href="/">← All runs</a></nav><h1>Run {{.Run}} <small>attempt {{.Attempt}}</small></h1><p>{{if .PR}}PR #{{.PR}} · {{end}}CI: <strong>{{.CI}}</strong> · Test results: <strong>{{.Results}}</strong> · CI updated {{.Changed}}</p>{{if .Artifacts}}<article><h2><a href="/runs/{{.Run}}/{{.Attempt}}/junit/">Explore JUnit test results →</a></h2><p>{{.Artifacts}} artifact(s) · named test outcomes, suite timing and retry evidence</p></article>{{end}}<p>{{len .Jobs}} jobs. Job conclusions alone are not test results.</p>{{range .Jobs}}<article><h2>{{if .Imported}}{{.Name}}{{else}}{{.Report.Lane}}{{end}}</h2><p><strong>{{if .Conclusion}}{{.Conclusion}}{{else}}{{.Status}}{{end}}</strong> · {{if .Imported}}<a href="https://github.com/{{repository}}/actions/runs/{{$.Run}}/job/{{.ID}}">Job {{.ID}} on GitHub</a>{{else}}Fixture job {{.ID}}{{end}}</p>{{if .HasReport}}<table><tr><th>Suite / test</th><th>First</th><th>Retries</th><th>Final</th><th>Recorded attempts</th></tr>{{range .Report.Tests}}<tr><td>{{.Suite}} / {{.Name}}</td><td>{{.First}}</td><td>{{.Retries}}</td><td>{{.Final}}</td><td>{{range .Attempts}}{{.}} {{else}}unknown{{end}}</td></tr>{{end}}</table>{{else if not $.Artifacts}}<p>No test report imported.</p>{{end}}</article>{{end}}<h2>PR comment preview (not posted)</h2><p>CI run {{.Run}}, attempt {{.Attempt}}: <a href="/runs/{{.Run}}/{{.Attempt}}">View test results</a>.</p></main>`))
+var page = template.Must(template.New("run").Funcs(template.FuncMap{"repository": repository}).Parse(layout + `<nav><a href="/">← All runs</a></nav><h1>Run {{.Run}} <small>attempt {{.Attempt}}</small></h1><p>{{if .PR}}<a href="/prs/{{.PR}}">PR #{{.PR}} attempts</a> · {{end}}<a href="https://github.com/{{repository}}/actions/runs/{{.Run}}/attempts/{{.Attempt}}">GitHub attempt</a> · CI: <strong>{{.CI}}</strong> · Test results: <strong>{{.Results}}</strong> · CI updated {{.Changed}}</p><p><a href="/runs/{{.Run}}/{{.Attempt}}/lanes">Explore lanes on this attempt</a></p>{{if .Artifacts}}<article><h2><a href="/runs/{{.Run}}/{{.Attempt}}/junit/">Explore JUnit test results →</a></h2><p>{{.Artifacts}} artifact(s) · named test outcomes, suite timing and retry evidence</p><h2>Failed and recovered tests</h2>{{if .Findings}}<p>Up to 20 observations from this attempt, failed tests first. Recovered means the test passed after a recorded retry.</p><ul>{{range .Findings}}<li><strong>{{.Outcome}}</strong>: {{.Name}}<br><small>{{.Lane}} · {{.Invocation}} · artifact {{.Artifact}}</small>{{if and .Suite .Invocation .Lane}} · <a href="/runs/{{$.Run}}/{{$.Attempt}}/history?name={{.Name}}&amp;suite={{.Suite}}&amp;lane={{.Lane}}&amp;invocation={{.Invocation}}">Test history</a>{{end}}</li>{{end}}</ul>{{else}}<p>No failed or recovered tests found in the imported reports. Missing reports and missing retry markers are not evidence of a clean pass.</p>{{end}}</article>{{end}}<p>{{len .Jobs}} jobs. Job conclusions alone are not test results.</p>{{range .Jobs}}<article><h2>{{if .Imported}}{{.Name}}{{else}}{{.Report.Lane}}{{end}}</h2><p><strong>{{if .Conclusion}}{{.Conclusion}}{{else}}{{.Status}}{{end}}</strong> · {{if .Imported}}<a href="https://github.com/{{repository}}/actions/runs/{{$.Run}}/job/{{.ID}}">Job {{.ID}} on GitHub</a>{{else}}Fixture job {{.ID}}{{end}}</p>{{if .HasReport}}<table><tr><th>Suite / test</th><th>First</th><th>Retries</th><th>Final</th><th>Recorded attempts</th></tr>{{range .Report.Tests}}<tr><td>{{.Suite}} / {{.Name}}</td><td>{{.First}}</td><td>{{.Retries}}</td><td>{{.Final}}</td><td>{{range .Attempts}}{{.}} {{else}}unknown{{end}}</td></tr>{{end}}</table>{{else if not $.Artifacts}}<p>No test report imported.</p>{{end}}</article>{{end}}<h2>PR comment preview (not posted)</h2><p>CI run {{.Run}}, attempt {{.Attempt}}: <a href="/runs/{{.Run}}/{{.Attempt}}">View test results</a>.</p></main>`))
 
 func server(db *sql.DB) http.Handler {
 	mux := http.NewServeMux()
@@ -117,6 +117,11 @@ func server(db *sql.DB) http.Handler {
 		mux.HandleFunc("POST /webhooks/github", webhook([]byte(secret), databaseInbox(db)))
 	}
 	mux.HandleFunc("GET /{$}", home(db))
+	mux.HandleFunc("GET /prs/{pr}", prView(db))
+	mux.HandleFunc("GET /lanes", laneOverview(db))
+	mux.HandleFunc("GET /inbox", maintainerInbox(db))
+	mux.HandleFunc("GET /runs/{run}/{attempt}/lanes", laneExplorer(db))
+	mux.HandleFunc("GET /runs/{run}/{attempt}/history", testHistory(db))
 	mux.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "image/svg+xml")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -169,11 +174,20 @@ func server(db *sql.DB) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
+		var findings []testFinding
+		if vs[0].Artifacts > 0 {
+			findings, err = attemptFindings(r.Context(), db, run, at)
+			if err != nil {
+				fail(err)
+				return
+			}
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err = page.Execute(w, struct {
 			attemptView
-			Jobs []jobView
-		}{vs[0], jobs}); err != nil {
+			Jobs     []jobView
+			Findings []testFinding
+		}{vs[0], jobs, findings}); err != nil {
 			log.Print(err)
 		}
 	})

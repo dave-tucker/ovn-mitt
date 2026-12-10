@@ -2,6 +2,21 @@
 
 `host.yaml` provisions a dedicated VPC, one ARM64 Ubuntu Server 24.04 LTS `t4g.small` (standard CPU credits), a 25 GiB encrypted gp3 root disk, and an Elastic IP. No load balancer or NAT gateway. SSH uses an IAM-authorized EC2 Instance Connect Endpoint and the dedicated operator key; port 22 is not public. The VM has no AWS instance credentials. Approximate base cost is $18/month before traffic, DNS, backups, and tax (730 hours). The single VM is not highly available. The retained root volume is not a backup; record its ID and delete it separately after approved teardown.
 
+## Preserve the stack from pruning
+
+When deploying this pilot in an account managed by the pruner, pass
+`--tags "pruner-preserve=${PRUNER_PRESERVE}"` to `aws cloudformation deploy` so the
+**stack itself** carries the tag. Set `PRUNER_PRESERVE` to `<owner-kerberos-id>-never`
+or `<team-email>-never` in your local environment. A date in this tag is
+informational; it does not automatically resume pruning. Verify the stack tag
+after deployment:
+
+```sh
+aws cloudformation describe-stacks --region us-east-1 \
+  --stack-name ovn-ci-dashboard-pilot \
+  --query 'Stacks[0].Tags[?Key==`pruner-preserve`].Value | [0]' --output text
+```
+
 ## Connect to the host
 
 Read `InstanceId`, `PublicIPv4`, and `ConnectEndpointId` from the `ovn-ci-dashboard-pilot` CloudFormation stack. Verify the SSH host fingerprint against the EC2 console output before trusting it. With the stack's dedicated SSH key, connect using:
@@ -24,7 +39,7 @@ Build the `localhost/ovn-test-dashboard:pilot` image for linux/arm64 and load it
 
 Feed the secret documents plus `pilot.yaml` to `sudo podman kube play -` without logging rendered secrets. Use a pinned image digest or a verified OCI archive for each release and retain the preceding image for rollback. Before reboot testing, set up a systemd-managed kube unit with a root-only manifest and a credential rotation procedure. The worker cannot ingest upstream until the App is installed. Leave PR comments disabled. Use separate fork-targeted manifests and volumes for a webhook rehearsal; do not mix fork and upstream state.
 
-The [Caddyfile](Caddyfile) configures TLS for the selected hostname. After the DNS A record points to the stack's `PublicIPv4`, set `PILOT_HOSTNAME` in `/etc/ovn-ci-pilot/edge.env` (for example, `PILOT_HOSTNAME=dashboard.example.org`), pull a reviewed Caddy image and tag it `localhost/ovn-ci-caddy:pilot`, install `ovn-ci-edge.service` in `/etc/systemd/system`, and run `sudo systemctl daemon-reload && sudo systemctl enable --now ovn-ci-edge.service`. The unit uses host networking for the loopback upstream and named volumes for TLS data. That config exposes only the signed webhook route; other requests return 404. Until a viewer access policy is agreed, inspect the dashboard over an SSH local forward. Do not expose ports 5432 or 8080 through the security group.
+The [Caddyfile](Caddyfile) configures TLS for the selected hostname. After the DNS A record points to the stack's `PublicIPv4`, set `PILOT_HOSTNAME` in `/etc/ovn-ci-pilot/edge.env` (for example, `PILOT_HOSTNAME=dashboard.example.org`), pull a reviewed Caddy image and tag it `localhost/ovn-ci-caddy:pilot`, install `ovn-ci-edge.service` in `/etc/systemd/system`, and run `sudo systemctl daemon-reload && sudo systemctl enable --now ovn-ci-edge.service`. The unit uses host networking for the loopback upstream and named volumes for TLS data. That config exposes only the signed webhook POST and the read-only dashboard pages, favicon, and normalized JSON downloads (GET and HEAD). Other requests return 404. Do not expose ports 5432 or 8080 through the security group.
 
 ## Continuous deployment after merge
 
