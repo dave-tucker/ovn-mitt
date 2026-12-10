@@ -61,8 +61,10 @@ func (v attemptView) Results() string {
 		return "Partial" + suffix
 	case v.HasFixture:
 		return "Fixture replay"
-	case v.Phase == 3:
+	case v.Queue == "pending":
 		return "Processing"
+	case v.Phase == 3:
+		return "No report observed"
 	default:
 		return "Not yet available"
 	}
@@ -84,6 +86,10 @@ func attempts(ctx context.Context, db *sql.DB, id int64, at int) ([]attemptView,
 		q += " WHERE ids.run=$1 AND ids.attempt=$2"
 		args = []any{id, at}
 	}
+	return queryAttempts(ctx, db, q, args...)
+}
+
+func queryAttempts(ctx context.Context, db *sql.DB, q string, args ...any) ([]attemptView, error) {
 	rows, err := db.QueryContext(ctx, q+" ORDER BY ids.run DESC,ids.attempt DESC LIMIT 100", args...)
 	if err != nil {
 		return nil, err
@@ -105,7 +111,7 @@ type runGroup struct {
 	Earlier []attemptView
 }
 
-var index = template.Must(template.New("index").Funcs(template.FuncMap{"repository": repository}).Parse(layout + `<h1>OVN-mitt</h1><p>OVN-Kubernetes CI test dashboard</p><p>Latest attempt per PR, from the 100 most recent observed attempts. CI status is independent of test report ingestion.</p>{{if .}}<table><tr><th>Pull request / run</th><th>CI</th><th>Test results</th><th>CI updated</th></tr>{{range .}}{{with .Latest}}<tr><td>{{if .PR}}<a href="https://github.com/{{repository}}/pull/{{.PR}}">PR #{{.PR}}</a>{{else}}{{.Event}}{{end}} · <a href="/runs/{{.Run}}/{{.Attempt}}">{{.Run}} / {{.Attempt}}</a></td><td>{{.CI}}</td><td>{{if .Artifacts}}<a href="/runs/{{.Run}}/{{.Attempt}}/junit/">{{.Results}}</a>{{else}}{{.Results}}{{end}}</td><td>{{.Changed}}</td></tr>{{end}}{{if .Earlier}}<tr><td colspan="4"><details><summary>Earlier runs / attempts ({{len .Earlier}})</summary>{{range .Earlier}}<p><a href="/runs/{{.Run}}/{{.Attempt}}">{{.Run}} / {{.Attempt}}</a> · {{.CI}} · {{.Results}}</p>{{end}}</details></td></tr>{{end}}{{end}}</table>{{else}}<p>No runs observed yet.</p>{{end}}</main>`))
+var index = template.Must(template.New("index").Funcs(template.FuncMap{"repository": repository}).Parse(layout + `<h1>OVN-mitt</h1><p>OVN-Kubernetes CI test dashboard</p><p>Latest attempt per PR, from the 100 most recent observed attempts. CI status is independent of test report ingestion.</p>{{if .}}<table><tr><th>Pull request / run</th><th>CI</th><th>Test results</th><th>CI updated</th></tr>{{range .}}{{with .Latest}}<tr><td>{{if .PR}}<a href="/prs/{{.PR}}">PR #{{.PR}}</a>{{else}}{{.Event}}{{end}} · <a href="/runs/{{.Run}}/{{.Attempt}}">{{.Run}} / {{.Attempt}}</a></td><td>{{.CI}}</td><td>{{if .Artifacts}}<a href="/runs/{{.Run}}/{{.Attempt}}/junit/">{{.Results}}</a>{{else}}{{.Results}}{{end}}</td><td>{{.Changed}}</td></tr>{{end}}{{if .Earlier}}<tr><td colspan="4"><details><summary>Earlier runs / attempts ({{len .Earlier}})</summary>{{range .Earlier}}<p><a href="/runs/{{.Run}}/{{.Attempt}}">{{.Run}} / {{.Attempt}}</a> · {{.CI}} · {{.Results}}</p>{{end}}</details></td></tr>{{end}}{{end}}</table>{{else}}<p>No runs observed yet.</p>{{end}}</main>`))
 
 func home(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

@@ -46,7 +46,7 @@ func TestLifecycleBeforeReports(t *testing.T) {
 	}
 	send("requested")
 	send("in_progress")
-	for _, path := range []string{"/", "/runs/23/1"} {
+	for _, path := range []string{"/", "/prs/4", "/runs/23/1"} {
 		w := httptest.NewRecorder()
 		server(db).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "Running") || !strings.Contains(w.Body.String(), "PR #4") {
@@ -64,5 +64,13 @@ func TestLifecycleBeforeReports(t *testing.T) {
 	vs, err := attempts(context.Background(), db, 23, 1)
 	if err != nil || len(vs) != 1 || vs[0].CI() != "Passed" || vs[0].Results() != "Processing" {
 		t.Fatal(vs, err)
+	}
+	_, err = db.Exec(`INSERT INTO junit_artifacts VALUES (23,1,101,'dual-stack',NULL,'[{"invocation":"upgrade","tests":[{"name":"A","final":"failed"},{"name":"B","final":"passed","retryMarkers":[2]},{"name":"C","final":"passed"}]}]')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings, err := attemptFindings(context.Background(), db, 23, 1)
+	if err != nil || len(findings) != 2 || findings[0].Name != "A" || findings[0].Outcome != "Failed" || findings[1].Name != "B" || findings[1].Outcome != "Recovered" {
+		t.Fatal(findings, err)
 	}
 }
