@@ -1,6 +1,6 @@
 # Production pilot: upstream evidence collection
 
-**Recommendation:** Prepare a read-only production pilot, separate from the fork installation. Ask for a repo-scoped installation once the HTTPS receiver and operational checks are ready. Hold on enterprise-wide access, public launch, and all GitHub write permissions. This is a standard readiness check: the installation is reversible, but the endpoint, data retention, and ownership need to work before upstream CI becomes a dependency.
+**Recommendation:** Prepare a read-only production pilot, separate from the fork installation. Ask for a repo-scoped installation once the HTTPS receiver and operational checks are ready. The dashboard is publicly readable; keep outreach to a small research cohort initially. Do not request enterprise-wide access or GitHub write permissions. This is a standard readiness check: the installation is reversible, but the endpoint, data retention, and ownership need to work before upstream CI becomes a dependency.
 
 ## App registration and installation request
 
@@ -18,7 +18,7 @@
 
 | Stage | Must pass before advancing | Status |
 | --- | --- | --- |
-| 0. Prepare the host | Named operator and repo approver; a reproducible release image; public HTTPS webhook and invited viewer access; dedicated PostgreSQL with backup/restore and agreed retention; secrets isolated; monitoring and rollback rehearsed. | Not confirmed. This checkout has development overlays, not a production deployment. |
+| 0. Prepare the host | Named operator and repo approver; a reproducible release image; public HTTPS webhook and read-only dashboard access; dedicated PostgreSQL with backup/restore and agreed retention; secrets isolated; monitoring and rollback rehearsed. | Not confirmed. This checkout has development overlays, not a production deployment. |
 | 1. Exercise the deployed path on the fork | Using the separate **development** App, verify a real GitHub delivery receives a 2xx, the queue reaches `done`, and exact run/attempt evidence appears. Check redelivery, credential failure visibility, and that a late/missing report is shown honestly. No public database or dashboard write routes. | Live worker reconciliation and JUnit ingestion passed on the fork; the publicly reachable webhook path has not been verified. |
 | 2. Install upstream and ingest quietly | Repo owner approves only the named repo and read permissions. Observe a small sample of actual upstream jobs and attempts; compare results with Actions, including a missing or late report where available. Confirm no unexpected write behavior. | Pending. |
 | 3. Invite a research cohort | Maintainers can open stable links without installation credentials. Pages distinguish job status, report availability, and spec outcomes. Confirm stored/displayed data and retention meet the agreed disclosure policy. | Pending. |
