@@ -11,7 +11,7 @@
 	}
 	@dashboard {
 		method GET HEAD
-		path_regexp dashboard ^(/|/favicon\.svg|/prs/[0-9]+|/runs/[0-9]+/[0-9]+(/junit/(observations\.json)?)?)$
+		path_regexp dashboard ^(/|/favicon\.svg|/prs/[0-9]+|/runs/[0-9]+/[0-9]+(/history|/junit/(observations\.json)?)?)$
 	}
 	handle @dashboard {
 		reverse_proxy 127.0.0.1:8080

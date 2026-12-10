@@ -38,12 +38,12 @@ func prView(db *sql.DB) http.HandlerFunc {
 }
 
 type testFinding struct {
-	Name, Lane, Invocation, Outcome string
-	Artifact                        int64
+	Name, Lane, Invocation, Suite, Outcome string
+	Artifact                               int64
 }
 
 func attemptFindings(ctx context.Context, db *sql.DB, run int64, at int) ([]testFinding, error) {
-	rows, err := db.QueryContext(ctx, `SELECT t->>'name',lane,s->>'invocation', CASE WHEN t->>'final'='failed' THEN 'Failed' ELSE 'Recovered' END,artifact FROM junit_artifacts CROSS JOIN LATERAL jsonb_array_elements(suites) s CROSS JOIN LATERAL jsonb_array_elements(s->'tests') t WHERE run=$1 AND attempt=$2 AND (t->>'final'='failed' OR (t->>'final'='passed' AND jsonb_array_length(t->'retryMarkers')>0)) ORDER BY (t->>'final'='failed') DESC,artifact,s->>'invocation',t->>'name' LIMIT 20`, run, at)
+	rows, err := db.QueryContext(ctx, `SELECT t->>'name',lane,s->>'invocation',coalesce(s->>'suite',''), CASE WHEN t->>'final'='failed' THEN 'Failed' ELSE 'Recovered' END,artifact FROM junit_artifacts CROSS JOIN LATERAL jsonb_array_elements(suites) s CROSS JOIN LATERAL jsonb_array_elements(s->'tests') t WHERE run=$1 AND attempt=$2 AND (t->>'final'='failed' OR (t->>'final'='passed' AND jsonb_array_length(t->'retryMarkers')>0)) ORDER BY (t->>'final'='failed') DESC,artifact,s->>'invocation',t->>'name' LIMIT 20`, run, at)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func attemptFindings(ctx context.Context, db *sql.DB, run int64, at int) ([]test
 	var out []testFinding
 	for rows.Next() {
 		var f testFinding
-		if err := rows.Scan(&f.Name, &f.Lane, &f.Invocation, &f.Outcome, &f.Artifact); err != nil {
+		if err := rows.Scan(&f.Name, &f.Lane, &f.Invocation, &f.Suite, &f.Outcome, &f.Artifact); err != nil {
 			return nil, err
 		}
 		out = append(out, f)
